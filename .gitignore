@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# IDE / editor
+.idea
+*.swp
+*.swo
+.cursor/
+
+# turbo (if used)
+.turbo
