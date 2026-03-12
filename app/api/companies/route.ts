@@ -1,41 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getPool } from "@/lib/db/postgres";
 
-const ARES_BASE = "https://ares.gov.cz/ekonomicke-subjekty-vr/rest";
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 100;
 
 /**
- * POST /api/companies - proxy for ARES search (bypasses CORS)
+ * GET /api/companies - list companies from DB (RES sync)
+ * Keyset pagination: limit, last_obchodniJmeno, last_ico (cursor for next page).
  */
-export async function POST(request: NextRequest) {
+export async function GET(request: NextRequest) {
   try {
-    const body = await request.json();
-    const res = await fetch(`${ARES_BASE}/ekonomicke-subjekty/vyhledat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        obchodniJmeno: body.obchodniJmeno,
-        ico: body.ico,
-        start: body.start ?? 0,
-        pocet: body.pocet ?? 20,
-        razeni: body.razeni ?? [""],
-      }),
-    });
+    const pool = getPool();
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(
+      MAX_LIMIT,
+      Math.max(1, parseInt(searchParams.get("limit") ?? String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT)
+    );
+    const lastObchodniJmeno = searchParams.get("last_obchodniJmeno") ?? null;
+    const lastIco = searchParams.get("last_ico") ?? null;
 
-    if (!res.ok) {
+    const hasCursor = lastObchodniJmeno !== null && lastIco !== null;
+    const result = hasCursor
+      ? await pool.query(
+          `SELECT ico, obchodni_jmeno FROM res_companies
+           WHERE (obchodni_jmeno, ico) > ($1, $2)
+           ORDER BY obchodni_jmeno, ico LIMIT $3`,
+          [lastObchodniJmeno, lastIco, limit]
+        )
+      : await pool.query(
+          `SELECT ico, obchodni_jmeno FROM res_companies
+           ORDER BY obchodni_jmeno, ico LIMIT $1`,
+          [limit]
+        );
+
+    const companies = (result.rows ?? []).map((r) => ({
+      ico: r.ico,
+      obchodniJmeno: r.obchodni_jmeno,
+    }));
+
+    return NextResponse.json({ subjekty: companies });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("Missing DATABASE_URL")) {
       return NextResponse.json(
-        { error: `ARES search failed: ${res.status} ${res.statusText}` },
-        { status: res.status }
+        {
+          error:
+            "Database not configured. Set DATABASE_URL in .env.local, run the migration, then npm run sync:res",
+        },
+        { status: 503 }
       );
     }
-
-    const data = await res.json();
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error("ARES search proxy error:", error);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("GET /api/companies error:", msg);
     return NextResponse.json(
-      { error: "Failed to connect to ARES API" },
-      { status: 502 }
+      { error: "Failed to fetch companies" },
+      { status: 500 }
     );
   }
 }

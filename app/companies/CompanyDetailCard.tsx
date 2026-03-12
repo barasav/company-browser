@@ -3,8 +3,10 @@ import {
   formatSidlo,
   formatClenStatutarnihoOrganu,
 } from "@/lib/utils/format";
-import { getPravniFormaText } from "@/lib/data/pravni-formy";
-import { getCzNaceText } from "@/lib/data/cz-nace";
+import {
+  getPravniFormaText,
+  getCzNaceText,
+} from "@/lib/data/ciselniky";
 import type { CompanyDetail } from "@/lib/types/company";
 
 function formatDate(iso: string | undefined): string {
@@ -51,6 +53,7 @@ interface CompanyDetailCardProps {
 
 export function CompanyDetailCard({ company, showBackLink = true }: CompanyDetailCardProps) {
   const adresaText = formatSidlo(company.sidlo) || "—";
+  const czNaceKody = company.czNace ?? company.czNace2008 ?? [];
 
   return (
     <article className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -94,9 +97,9 @@ export function CompanyDetailCard({ company, showBackLink = true }: CompanyDetai
             Obor činnosti (CZ-NACE)
           </dt>
           <dd className="text-zinc-900 dark:text-zinc-100">
-            {(company.czNace ?? company.czNace2008 ?? []).length > 0 ? (
+            {czNaceKody.length > 0 ? (
               <ul className="list-inside list-disc space-y-1">
-                {(company.czNace ?? company.czNace2008 ?? []).map((kod, i) => (
+                {czNaceKody.map((kod, i) => (
                   <li key={i}>{getCzNaceText(kod)}</li>
                 ))}
               </ul>

@@ -33,6 +33,9 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# RES sync data (downloaded via npm run sync:res)
+res_data.csv.gz
+
 # vercel
 .vercel
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCompanyDetailFromAres } from "@/lib/api/companies";
+import { getCompanyDetail } from "@/lib/api/companies";
+import { initCiselniky } from "@/lib/data/ciselniky";
 import { CompanyDetailCard } from "../CompanyDetailCard";
 
 interface PageProps {
@@ -8,10 +9,11 @@ interface PageProps {
 }
 
 export default async function CompanyDetailPage({ params }: PageProps) {
+  await initCiselniky();
   const { ico } = await params;
   let company;
   try {
-    company = await getCompanyDetailFromAres(ico);
+    company = await getCompanyDetail(ico);
   } catch {
     notFound();
   }

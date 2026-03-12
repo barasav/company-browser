@@ -45,6 +45,7 @@ interface ZaznamVr {
   primarniZaznam?: boolean;
   obchodniJmeno?: HodnotaZaznam[];
   ico?: HodnotaZaznam[];
+  dic?: HodnotaZaznam[];
   pravniForma?: HodnotaZaznam[];
   adresy?: AdresaZaznam[];
   datumZapisu?: string;
@@ -59,6 +60,7 @@ interface ZaznamVr {
 
 export interface AresVrResponse {
   icoId?: string;
+  dicId?: string;
   zaznamy?: ZaznamVr[];
 }
 
@@ -94,13 +96,16 @@ export function parseAresVrResponse(raw: AresVrResponse): CompanyDetail {
   const zaznamy = raw.zaznamy ?? [];
   const primarni = zaznamy.find((z) => z.primarniZaznam) ?? zaznamy[0];
   if (!primarni) {
+    const dic = raw.dicId ?? (raw.icoId ? `CZ${raw.icoId}` : undefined);
     return {
       ico: raw.icoId,
       obchodniJmeno: undefined,
+      dic,
     };
   }
 
   const ico = latestValue(primarni.ico) ?? raw.icoId;
+  const dicFromApi = raw.dicId ?? latestValue(primarni.dic);
   const obchodniJmeno = latestValue(primarni.obchodniJmeno);
   const pravniForma = latestValue(primarni.pravniForma);
 
@@ -124,7 +129,7 @@ export function parseAresVrResponse(raw: AresVrResponse): CompanyDetail {
     sidlo,
     datumVzniku: primarni.datumZapisu,
     datumAktualizace: primarni.datumAktualizace,
-    dic: ico ? `CZ${ico}` : undefined,
+    dic: dicFromApi ?? (ico ? `CZ${ico}` : undefined),
     czNace: primarni.cinnosti?.czNace
       ?.filter((x) => !x.datumVymazu)
       ?.map((x) => x.hodnota)
