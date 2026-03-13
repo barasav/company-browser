@@ -6,12 +6,15 @@
  * Source: apl.czso.cz/iSMS/do_cis_export
  * - Legal forms: kodcis=56 (FORMA)
  * - CZ-NACE: kodcis=80004
+ * - Districts (OKRES_LAU): kodcis=109
  */
 
 const CSU_FORMA_URL =
   "https://apl.czso.cz/iSMS/do_cis_export?kodcis=56&typdat=0&cisjaz=203&format=2&separator=%2C";
 const CSU_NACE_URL =
   "https://apl.czso.cz/iSMS/do_cis_export?kodcis=80004&typdat=0&cisjaz=203&format=2&separator=%2C";
+const CSU_OKRESY_URL =
+  "https://apl.czso.cz/iSMS/do_cis_export?kodcis=109&typdat=0&cisjaz=203&format=2&separator=%2C";
 
 /** Fallback – legal forms (used on network error or before load) */
 const FALLBACK_PRAVNI_FORMY: Record<string, string> = {
@@ -44,7 +47,40 @@ const FALLBACK_NACE_ODDILY: Record<string, string> = {
   "70": "Činnosti vedení podniků; poradenství v oblasti řízení",
 };
 
+/** Fallback – districts (OKRES_LAU, used on network error or before load) */
+const FALLBACK_OKRESY: Record<string, string> = {
+  CZ0100: "Hlavní město Praha",
+  CZ0201: "Benešov",
+  CZ0202: "Beroun",
+  CZ0203: "Kladno",
+  CZ0204: "Kolín",
+  CZ0205: "Kutná Hora",
+  CZ0206: "Mělník",
+  CZ0207: "Mladá Boleslav",
+  CZ0208: "Nymburk",
+  CZ0209: "Praha-východ",
+  CZ0210: "Praha-západ",
+  CZ0211: "Příbram",
+  CZ0212: "Rakovník",
+  CZ0314: "České Budějovice",
+  CZ0315: "Český Krumlov",
+  CZ0316: "Jindřichův Hradec",
+  CZ0317: "Písek",
+  CZ0318: "Prachatice",
+  CZ0319: "Strakonice",
+  CZ0320: "Tábor",
+  CZ0321: "Třeboň",
+  CZ0641: "Blansko",
+  CZ0642: "Brno-město",
+  CZ0643: "Brno-venkov",
+  CZ0644: "Břeclav",
+  CZ0645: "Hodonín",
+  CZ0646: "Vyškov",
+  CZ0647: "Znojmo",
+};
+
 let pravniFormyCache: Record<string, string> | null = null;
+let okresyCache: Record<string, string> | null = null;
 let naceCache: Record<string, string> | null = null;
 let loadPromise: Promise<void> | null = null;
 
@@ -116,6 +152,12 @@ async function loadNace(): Promise<Record<string, string>> {
   );
 }
 
+async function loadOkresy(): Promise<Record<string, string>> {
+  return loadCiselnikFromCsv(CSU_OKRESY_URL, FALLBACK_OKRESY, (k) =>
+    k.replace(/\s/g, "")
+  );
+}
+
 function isServer(): boolean {
   return typeof window === "undefined";
 }
@@ -123,6 +165,7 @@ function isServer(): boolean {
 async function loadFromApi(): Promise<{
   pravniFormy: Record<string, string>;
   nace: Record<string, string>;
+  okresy: Record<string, string>;
 }> {
   const res = await fetch("/api/ciselniky");
   if (!res.ok) throw new Error(`API ciselniky failed: ${res.status}`);
@@ -134,22 +177,26 @@ async function loadCiselniky(): Promise<void> {
   loadPromise = (async () => {
     try {
       if (isServer()) {
-        const [forma, nace] = await Promise.all([
+        const [forma, nace, okresy] = await Promise.all([
           loadPravniFormy(),
           loadNace(),
+          loadOkresy(),
         ]);
         pravniFormyCache = forma;
         naceCache = nace;
+        okresyCache = okresy;
       } else {
-        const { pravniFormy, nace } = await loadFromApi();
+        const { pravniFormy, nace, okresy } = await loadFromApi();
         pravniFormyCache = pravniFormy;
         naceCache = nace;
+        okresyCache = okresy;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn("[ciselniky] Load failed, using fallback:", msg);
       pravniFormyCache = FALLBACK_PRAVNI_FORMY;
       naceCache = FALLBACK_NACE_ODDILY;
+      okresyCache = FALLBACK_OKRESY;
     }
   })();
   return loadPromise;
@@ -163,9 +210,10 @@ export async function initCiselniky(): Promise<void> {
   await loadCiselniky();
 }
 
-function ensureLoaded(): void {
-  if (pravniFormyCache && naceCache) return;
-  loadCiselniky().catch(() => {});
+/** Returns a Promise that resolves when codebooks are loaded. Callers must await before using getters. */
+function ensureLoaded(): Promise<void> {
+  if (pravniFormyCache && naceCache && okresyCache) return Promise.resolve();
+  return loadCiselniky();
 }
 
 export function getPravniFormy(): Record<string, string> {
@@ -176,6 +224,11 @@ export function getPravniFormy(): Record<string, string> {
 export function getNace(): Record<string, string> {
   ensureLoaded();
   return naceCache ?? FALLBACK_NACE_ODDILY;
+}
+
+export function getOkresy(): Record<string, string> {
+  ensureLoaded();
+  return okresyCache ?? FALLBACK_OKRESY;
 }
 
 export function getPravniFormaText(kod: string | undefined): string {

@@ -36,37 +36,52 @@ function mapRecord(row) {
   const firma = String(row.FIRMA ?? "").trim();
   if (!ico || !firma) return null;
 
-  const ddatzan = row.DDATZAN?.trim();
-  const datumZaniku = ddatzan && ddatzan !== "" ? ddatzan : null;
-  const ddatzvn = row.DDATVZN?.trim();
-  const datumVzniku = ddatzvn && ddatzvn !== "" ? ddatzvn : null;
+  const datumZaniku = row.DDATZAN?.trim() || null;
+  const datumVzniku = row.DDATVZN?.trim() || null;
+  const okreslau = row.OKRESLAU?.trim() || null;
+  const obecText = row.OBEC_TEXT?.trim() || null;
+  const psc = row.PSC?.trim() || null;
 
   return {
     ico,
     obchodni_jmeno: firma,
     datum_vzniku: datumVzniku,
     datum_zaniku: datumZaniku,
+    okreslau,
+    obec_text: obecText,
+    psc,
   };
 }
 
 async function upsertBatch(batch) {
   if (batch.length === 0) return;
 
-  const values = batch.flatMap((r) => [r.ico, r.obchodni_jmeno, r.datum_vzniku, r.datum_zaniku]);
+  const values = batch.flatMap((r) => [
+    r.ico,
+    r.obchodni_jmeno,
+    r.datum_vzniku,
+    r.datum_zaniku,
+    r.okreslau,
+    r.obec_text,
+    r.psc,
+  ]);
   const placeholders = batch
     .map(
       (_, i) =>
-        `($${i * 4 + 1}, $${i * 4 + 2}, $${i * 4 + 3}, $${i * 4 + 4})`
+        `($${i * 7 + 1}, $${i * 7 + 2}, $${i * 7 + 3}, $${i * 7 + 4}, $${i * 7 + 5}, $${i * 7 + 6}, $${i * 7 + 7})`
     )
     .join(", ");
 
   await pool.query(
-    `INSERT INTO res_companies (ico, obchodni_jmeno, datum_vzniku, datum_zaniku)
+    `INSERT INTO res_companies (ico, obchodni_jmeno, datum_vzniku, datum_zaniku, okreslau, obec_text, psc)
      VALUES ${placeholders}
      ON CONFLICT (ico) DO UPDATE SET
        obchodni_jmeno = EXCLUDED.obchodni_jmeno,
        datum_vzniku = EXCLUDED.datum_vzniku,
        datum_zaniku = EXCLUDED.datum_zaniku,
+       okreslau = EXCLUDED.okreslau,
+       obec_text = EXCLUDED.obec_text,
+       psc = EXCLUDED.psc,
        updated_at = NOW()`,
     values
   );

@@ -10,10 +10,11 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
    createdb company_browser
    ```
 
-2. **Migration** – run the migration:
+2. **Migration** – run the migrations:
 
    ```bash
    psql -d company_browser -f db/migrations/001_create_res_companies.sql
+   psql -d company_browser -f db/migrations/002_add_res_companies_location.sql
    ```
 
 3. **Env** – copy `.env.example` to `.env.local` and set `DATABASE_URL` for your local Postgres (user, password).

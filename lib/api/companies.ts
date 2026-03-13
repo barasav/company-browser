@@ -1,12 +1,24 @@
 /**
  * ARES API - Economic entities VR (detail by ICO)
  * https://ares.gov.cz/swagger-ui/#/ekonomicke-subjekty-vr
+ *
+ * Fallback: ekonomicke-subjekty/vyhledat (aggregates RES, RZP, ROS, VR)
+ * when VR returns 404 (company not in commercial register).
  */
 
 import { parseAresVrResponse } from "@/lib/api/parse-ares-vr";
+import { parseAresVyhledatResponse } from "@/lib/api/parse-ares-vyhledat";
 import type { CompanyDetail } from "@/lib/types/company";
 
 export type { CompanyDetail };
+
+/** Thrown when company is not found in ARES (VR 404 and vyhledat returns empty). */
+export class CompanyNotFoundError extends Error {
+  constructor(ico: string) {
+    super(`Company with ICO ${ico} not found`);
+    this.name = "CompanyNotFoundError";
+  }
+}
 
 /** IČO must be 1–8 digits (leading zeros allowed). */
 function isValidIco(ico: string): boolean {
@@ -18,17 +30,26 @@ function isValidIco(ico: string): boolean {
 /**
  * Lists companies from our DB (RES sync).
  * Keyset pagination: pass last_obchodniJmeno and last_ico from the last item for next page.
+ * Location filters: okreslau (exact), obec (partial), psc (prefix).
  */
 export async function listCompanies(params: {
   limit?: number;
   last_obchodniJmeno?: string;
   last_ico?: string;
+  okreslau?: string;
+  obec?: string;
+  psc?: string;
 }): Promise<{ subjekty: Array<{ ico?: string; obchodniJmeno?: string }> }> {
   const limit = params.limit ?? 10;
-  let url = `/api/companies?limit=${limit}`;
+  const searchParams = new URLSearchParams({ limit: String(limit) });
   if (params.last_obchodniJmeno != null && params.last_ico != null) {
-    url += `&last_obchodniJmeno=${encodeURIComponent(params.last_obchodniJmeno)}&last_ico=${encodeURIComponent(params.last_ico)}`;
+    searchParams.set("last_obchodniJmeno", params.last_obchodniJmeno);
+    searchParams.set("last_ico", params.last_ico);
   }
+  if (params.okreslau) searchParams.set("okreslau", params.okreslau);
+  if (params.obec) searchParams.set("obec", params.obec);
+  if (params.psc) searchParams.set("psc", params.psc);
+  const url = `/api/companies?${searchParams.toString()}`;
   const res = await fetch(url);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -40,10 +61,33 @@ export async function listCompanies(params: {
 }
 
 const ARES_BASE = "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest";
+const ARES_TIMEOUT_MS = 15_000;
+
+/** fetch with AbortController timeout to avoid hanging on ARES outages */
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit & { timeoutMs?: number } = {}
+): Promise<Response> {
+  const { timeoutMs = ARES_TIMEOUT_MS, ...init } = options;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return res;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`ARES request timed out after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 /**
- * Fetches economic entity detail from ARES ekonomicke-subjekty-vr.
- * Required param: ICO in path (8 digits, zero-padded).
+ * Fetches economic entity detail from ARES.
+ * Tries VR endpoint first (includes statutarniOrgan). On 404, falls back to
+ * vyhledat endpoint (aggregates RES, RZP, ROS, VR – no statutarniOrgan).
  */
 export async function getCompanyDetail(ico: string): Promise<CompanyDetail> {
   if (!isValidIco(ico)) {
@@ -51,17 +95,37 @@ export async function getCompanyDetail(ico: string): Promise<CompanyDetail> {
   }
   const paddedIco = String(ico).padStart(8, "0");
 
-  const res = await fetch(`${ARES_BASE}/ekonomicke-subjekty-vr/${paddedIco}`);
+  const vrRes = await fetchWithTimeout(`${ARES_BASE}/ekonomicke-subjekty-vr/${paddedIco}`);
 
-  if (!res.ok) {
-    if (res.status === 404) {
-      throw new Error(`Company with ICO ${ico} not found`);
-    }
-    throw new Error(
-      `ARES detail failed: ${res.status} ${res.statusText}`
-    );
+  if (vrRes.ok) {
+    const raw = await vrRes.json();
+    return parseAresVrResponse(raw);
   }
 
-  const raw = await res.json();
-  return parseAresVrResponse(raw);
+  if (vrRes.status === 404) {
+    const vyhledatRes = await fetchWithTimeout(
+      `${ARES_BASE}/ekonomicke-subjekty/vyhledat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ico: [paddedIco], start: 0, pocet: 1 }),
+      }
+    );
+
+    if (!vyhledatRes.ok) {
+      throw new Error(
+        `ARES vyhledat failed: ${vyhledatRes.status} ${vyhledatRes.statusText}`
+      );
+    }
+
+    const vyhledatRaw = await vyhledatRes.json();
+    const subjekty = vyhledatRaw.ekonomickeSubjekty ?? [];
+    if (subjekty.length === 0) {
+      throw new CompanyNotFoundError(ico);
+    }
+
+    return parseAresVyhledatResponse(vyhledatRaw);
+  }
+
+  throw new Error(`ARES detail failed: ${vrRes.status} ${vrRes.statusText}`);
 }
