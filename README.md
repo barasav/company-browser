@@ -34,6 +34,17 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 0 2 1,15 * * cd /path/to/company-browser && npm run sync:res
 ```
 
+## Rate limiting
+
+The app limits requests per IP to protect against overload. Default: **60 requests per 60 seconds** for `/api/*` and `/companies/*`.
+
+Configurable via env (optional):
+
+- `RATE_LIMIT_MAX_REQUESTS` (default: 60)
+- `RATE_LIMIT_WINDOW_SEC` (default: 60)
+
+When exceeded, the API returns HTTP 429 with `Retry-After` header.
+
 ## Scripts
 
 - `npm run dev` – development
@@ -57,7 +68,7 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 
 - **No full-text search:** The list supports only location filters (okreslau, obec, psc). Searching by company name is not implemented.
 
-- **No authentication / rate limiting:** The API is open. In production, user accounts and request limits would be needed.
+- **No authentication:** The API is open. Rate limiting per IP is in place; user accounts would add per-user limits.
 
 - **RES sync:** Full CSV download (~500 MB) takes several minutes. No incremental sync; ČSÚ does not provide a delta API.
 
@@ -69,7 +80,7 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 
 - **Paid API:** Ideally, use a single paid provider (e.g. MERK) that covers list, detail, contacts, and turnover. This would simplify the architecture and remove the need for RES sync + ARES hybrid.
 
-- **User accounts and rate limiting:** Add authentication and per-user request limits to control costs and abuse.
+- **User accounts:** Add authentication and per-user request limits to control costs and abuse (IP-based rate limiting is already in place).
 
 - **Detail caching:** Cache ARES detail responses (Redis or DB) to reduce external API load and improve response time.
 

@@ -269,27 +269,27 @@ export async function initCiselniky(): Promise<void> {
   await loadCiselniky();
 }
 
-/** Returns a Promise that resolves when codebooks are loaded. Callers must await before using getters. */
-function ensureLoaded(): Promise<void> {
-  if (pravniFormyCache && naceCache && okresyCache) return Promise.resolve();
-  return loadCiselniky();
+/** Returns a Promise that resolves when codebooks are loaded. */
+async function ensureLoaded(): Promise<void> {
+  if (pravniFormyCache && naceCache && okresyCache) return;
+  await loadCiselniky();
 }
 
-export function getPravniFormy(): Record<string, string> {
-  ensureLoaded();
+export async function getPravniFormy(): Promise<Record<string, string>> {
+  await ensureLoaded();
   return pravniFormyCache ?? FALLBACK_PRAVNI_FORMY;
 }
 
-export function getNace(): Record<string, string> {
-  ensureLoaded();
+export async function getNace(): Promise<Record<string, string>> {
+  await ensureLoaded();
   return naceCache ?? FALLBACK_NACE_ODDILY;
 }
 
 /** District code pattern (OKRES_LAU, ČSÚ kodcis 109): CZ + 4 digits, e.g. CZ0100, CZ0201 */
 export const OKRES_LAU_PATTERN = /^CZ\d{4}$/;
 
-export function getOkresy(): Record<string, string> {
-  ensureLoaded();
+export async function getOkresy(): Promise<Record<string, string>> {
+  await ensureLoaded();
   const raw = okresyCache ?? FALLBACK_OKRESY;
   const filtered = Object.entries(raw).filter(([kod]) =>
     OKRES_LAU_PATTERN.test(kod)
@@ -307,10 +307,10 @@ export function getOkresy(): Record<string, string> {
   return result;
 }
 
-export function getPravniFormaText(kod: string | undefined): string {
+export async function getPravniFormaText(kod: string | undefined): Promise<string> {
   if (!kod) return "—";
   const normalized = String(kod).trim();
-  const map = getPravniFormy();
+  const map = await getPravniFormy();
   return map[normalized] ?? `${kod} (kód právní formy)`;
 }
 
@@ -331,11 +331,11 @@ function findNaceParentText(normalized: string, map: Record<string, string>): st
   return undefined;
 }
 
-export function getCzNaceText(kod: string | undefined): string {
+export async function getCzNaceText(kod: string | undefined): Promise<string> {
   if (!kod) return "—";
   const normalized = normalizeNaceKod(kod);
   if (!normalized) return "—";
-  const map = getNace();
+  const map = await getNace();
 
   const text = findNaceParentText(normalized, map);
   if (text) return `${kod} – ${text}`;

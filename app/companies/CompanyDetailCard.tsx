@@ -78,9 +78,11 @@ interface CompanyDetailCardProps {
   showBackLink?: boolean;
 }
 
-export function CompanyDetailCard({ company, showBackLink = true }: CompanyDetailCardProps) {
+export async function CompanyDetailCard({ company, showBackLink = true }: CompanyDetailCardProps) {
   const adresaText = formatSidlo(company.sidlo) || "—";
   const czNaceKody = company.czNace ?? company.czNace2008 ?? [];
+  const pravniFormaText = await getPravniFormaText(company.pravniForma);
+  const czNaceTexts = await Promise.all(czNaceKody.map((kod) => getCzNaceText(kod)));
 
   return (
     <article className="rounded border border-zinc-800 bg-zinc-900/50">
@@ -118,14 +120,8 @@ export function CompanyDetailCard({ company, showBackLink = true }: CompanyDetai
           value={formatDate(company.datumAktualizace)}
         />
         <DetailRow label="DIČ" value={company.dic ?? "—"} mono />
-        <DetailRow
-          label="Právní forma"
-          value={getPravniFormaText(company.pravniForma)}
-        />
-        <DetailRow
-          label="Obor činnosti (CZ-NACE)"
-          items={czNaceKody.map((kod) => getCzNaceText(kod))}
-        />
+        <DetailRow label="Právní forma" value={pravniFormaText} />
+        <DetailRow label="Obor činnosti (CZ-NACE)" items={czNaceTexts} />
         <DetailRow
           label="Statutární orgán"
           items={(company.statutarniOrgan ?? []).map((clen) =>
