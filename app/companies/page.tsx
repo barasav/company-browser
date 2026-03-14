@@ -9,6 +9,9 @@ import Link from "next/link";
 
 const PAGE_SIZE = 10;
 
+/** District code pattern (OKRES_LAU, ČSÚ kodcis 109): CZ + 4 digits, e.g. CZ0100, CZ0201 */
+const OKRES_LAU_PATTERN = /^CZ\d{4}$/;
+
 function CompaniesPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -162,6 +165,7 @@ function CompaniesPageContent() {
             >
               <option value="">Všechny okresy</option>
               {Object.entries(okresy)
+                .filter(([kod]) => OKRES_LAU_PATTERN.test(kod))
                 .sort(([, a], [, b]) => a.localeCompare(b))
                 .map(([kod, nazev]) => (
                   <option key={kod} value={kod}>

@@ -285,9 +285,26 @@ export function getNace(): Record<string, string> {
   return naceCache ?? FALLBACK_NACE_ODDILY;
 }
 
+/** District code pattern (OKRES_LAU, ČSÚ kodcis 109): CZ + 4 digits */
+const OKRES_LAU_PATTERN = /^CZ\d{4}$/;
+
 export function getOkresy(): Record<string, string> {
   ensureLoaded();
-  return okresyCache ?? FALLBACK_OKRESY;
+  const raw = okresyCache ?? FALLBACK_OKRESY;
+  const filtered = Object.entries(raw).filter(([kod]) =>
+    OKRES_LAU_PATTERN.test(kod)
+  );
+  // Deduplicate by display name – ČSÚ data may have multiple codes for same district
+  const seen = new Set<string>();
+  const result: Record<string, string> = {};
+  for (const [kod, nazev] of filtered.sort(([ka, a], [kb, b]) =>
+    a.localeCompare(b) || ka.localeCompare(kb)
+  )) {
+    if (seen.has(nazev)) continue;
+    seen.add(nazev);
+    result[kod] = nazev;
+  }
+  return result;
 }
 
 export function getPravniFormaText(kod: string | undefined): string {

@@ -26,7 +26,7 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
         filtersFromSearchParams(resolvedSearchParams)
       );
       return (
-        <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+        <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
           <Link
             href={backHref}
             className="mb-6 inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-zinc-300"
@@ -35,8 +35,8 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
             Zpět na seznam
           </Link>
 
-          <article className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/50">
-            <div className="px-6 py-8 sm:px-8">
+          <article className="rounded border border-zinc-800 bg-zinc-900/50">
+            <div className="px-4 py-5 sm:px-5">
               <p className="font-medium text-zinc-100">
                 Společnost nebyla nalezena v rejstříku ARES.
               </p>
@@ -56,7 +56,7 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
   );
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Link
         href={backHref}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-zinc-300"

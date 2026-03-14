@@ -26,6 +26,12 @@ describe("parseObchodniJmeno", () => {
     expect(result.suffix).toBe("družstvo v likvidaci");
   });
 
+  it("extracts name and suffix for spol. s r.o. format", () => {
+    const result = parseObchodniJmeno("SVEBOC, spol. s r.o.");
+    expect(result.name).toBe("SVEBOC");
+    expect(result.suffix).toBe("spol. s r.o.");
+  });
+
   it("splits on first comma when suffix contains comma", () => {
     const result = parseObchodniJmeno("Svébyt, bytové družstvo, v likvidaci");
     expect(result.name).toBe("Svébyt");
