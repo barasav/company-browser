@@ -19,3 +19,13 @@
 - Next.js (App Router)
 - Postgres (list storage)
 - Vitest (tests)
+
+---
+
+## Challenges Along the Way
+
+- **ARES list endpoint:** ARES API returned errors on unfiltered list requests, so we could not use it for listing companies. This led to the RES (ČSÚ) + local DB approach instead.
+
+- **Detail endpoint coverage:** Several ARES endpoints were tested to find ones that (a) provide all required fields for company detail and (b) cover companies from all registers (VR, RZP, ROS, etc.). The solution: VR for entities in the commercial register, with vyhledat fallback for others; vyhledat also supplements CZ-NACE codes that VR does not return.
+
+- **Code translations:** ARES returns codes for legal forms (pravniForma) and activities (CZ-NACE) without human-readable labels. We load codebooks from ČSÚ (apl2.czso.cz) for translations, with static fallbacks when the external service is unavailable.
