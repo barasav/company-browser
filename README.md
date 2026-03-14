@@ -40,3 +40,35 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 - `npm run test` – run tests (Vitest, watch mode)
 - `npm run test:run` – run tests once
 - `npm run sync:res` – downloads RES CSV from ČSU and loads into DB (~500 MB, may take several minutes)
+
+---
+
+## Known Issues
+
+- **ARES limitations:** ARES does not provide contact details for management (email, phone) nor turnover (obrat). These would require paid data sources (e.g. MERK). This is out of scope for the current assignment due to lack of free alternatives.
+
+- **No full-text search:** The list supports only location filters (okreslau, obec, psc). Searching by company name is not implemented.
+
+- **No authentication / rate limiting:** The API is open. In production, user accounts and request limits would be needed.
+
+- **RES sync:** Full CSV download (~500 MB) takes several minutes. No incremental sync; ČSÚ does not provide a delta API.
+
+- **ARES dependency:** Company detail depends on ARES availability. No caching of detail responses.
+
+---
+
+## What Would Have Been Done Differently
+
+- **Paid API:** Ideally, use a single paid provider (e.g. MERK) that covers list, detail, contacts, and turnover. This would simplify the architecture and remove the need for RES sync + ARES hybrid.
+
+- **User accounts and rate limiting:** Add authentication and per-user request limits to control costs and abuse.
+
+- **Detail caching:** Cache ARES detail responses (Redis or DB) to reduce external API load and improve response time.
+
+- **Full-text search:** Add search by company name (e.g. `pg_trgm` or full-text index on `obchodni_jmeno`).
+
+---
+
+## Time Spent
+
+~8 hours
