@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import {
-  middleware,
+  proxy,
   getClientIp,
   isRateLimited,
   resetRateLimitStoreForTesting,
-} from "./middleware";
+} from "./proxy";
 
 // Use lower limit for faster 429 tests
 vi.hoisted(() => {
@@ -99,7 +99,7 @@ describe("isRateLimited", () => {
   });
 });
 
-describe("middleware 429 behavior", () => {
+describe("proxy 429 behavior", () => {
   beforeEach(() => {
     resetRateLimitStoreForTesting();
   });
@@ -110,10 +110,10 @@ describe("middleware 429 behavior", () => {
     const req = (h?: Record<string, string>) => request(url, h ?? {});
 
     // Exhaust limit (3 requests allowed, 4th triggers 429)
-    middleware(req({ "x-forwarded-for": "10.0.0.1" }));
-    middleware(req({ "x-forwarded-for": "10.0.0.1" }));
-    middleware(req({ "x-forwarded-for": "10.0.0.1" }));
-    const res = middleware(req({ "x-forwarded-for": "10.0.0.1" }));
+    proxy(req({ "x-forwarded-for": "10.0.0.1" }));
+    proxy(req({ "x-forwarded-for": "10.0.0.1" }));
+    proxy(req({ "x-forwarded-for": "10.0.0.1" }));
+    const res = proxy(req({ "x-forwarded-for": "10.0.0.1" }));
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Content-Type")).toBe("application/json");
@@ -126,14 +126,14 @@ describe("middleware 429 behavior", () => {
   });
 
   it("returns 200 when under limit", () => {
-    const res = middleware(
+    const res = proxy(
       request("http://localhost/api/companies", { "x-forwarded-for": "10.0.0.2" })
     );
     expect(res.status).toBe(200);
   });
 
   it("applies security headers on successful response", () => {
-    const res = middleware(
+    const res = proxy(
       request("http://localhost/companies/123", { "x-forwarded-for": "10.0.0.3" })
     );
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");

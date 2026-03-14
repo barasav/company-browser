@@ -68,7 +68,7 @@ function securityHeaders(response: NextResponse): NextResponse {
   return response;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const ip = getClientIp(request);
   const { limited, resetAt } = isRateLimited(ip);
 
