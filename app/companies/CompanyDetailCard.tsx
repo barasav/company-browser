@@ -48,12 +48,14 @@ function DetailRow({
 export function ObchodniJmenoDisplay({ raw }: { raw: string | undefined }) {
   const { name, suffix } = parseObchodniJmeno(raw ?? "—");
   return (
-    <>
-      <span className="rounded bg-zinc-300 px-1.5 py-0.5 font-semibold text-zinc-900 dark:bg-zinc-400 dark:text-zinc-950">
+    <span className="inline-flex items-baseline gap-1">
+      <span className="border-l-2 border-zinc-500 pl-2 font-semibold text-zinc-100">
         {name}
       </span>
-      {suffix && ` ${suffix}`}
-    </>
+      {suffix && (
+        <span className="text-zinc-500">{suffix}</span>
+      )}
+    </span>
   );
 }
 

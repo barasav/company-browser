@@ -29,7 +29,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen antialiased`}
       >
         <header className="border-b border-zinc-800 bg-zinc-950/80">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3 sm:px-6">
+          <div className="flex items-center justify-between px-4 py-3 sm:px-6">
             <Link
               href="/"
               className="text-sm font-medium text-zinc-300 transition-colors hover:text-white"
