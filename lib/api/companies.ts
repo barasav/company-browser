@@ -6,6 +6,7 @@
  * when VR returns 404 (company not in commercial register).
  */
 
+import { getApiBaseUrl } from "@/lib/api/base-url";
 import { parseAresVrResponse } from "@/lib/api/parse-ares-vr";
 import { parseAresVyhledatResponse } from "@/lib/api/parse-ares-vyhledat";
 import type { CompanyDetail } from "@/lib/types/company";
@@ -49,7 +50,8 @@ export async function listCompanies(params: {
   if (params.okreslau) searchParams.set("okreslau", params.okreslau);
   if (params.obec) searchParams.set("obec", params.obec);
   if (params.psc) searchParams.set("psc", params.psc);
-  const url = `/api/companies?${searchParams.toString()}`;
+  const baseUrl = getApiBaseUrl();
+  const url = `${baseUrl}/api/companies?${searchParams.toString()}`;
   const res = await fetch(url);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

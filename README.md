@@ -43,6 +43,14 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 
 ---
 
+## Data sources
+
+- **RES:** Company list from ČSÚ RES CSV.
+- **ARES:** Company detail from public ARES API (VR, with vyhledat fallback).
+- **Číselníky (codebooks):** Legal forms, CZ-NACE, and districts are loaded from ČSÚ API. If loading fails, static fallbacks are used so the app continues to work.
+
+---
+
 ## Known Issues
 
 - **ARES limitations:** ARES does not provide contact details for management (email, phone) nor turnover (obrat). These would require paid data sources (e.g. MERK). This is out of scope for the current assignment due to lack of free alternatives.
