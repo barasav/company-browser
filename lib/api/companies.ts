@@ -88,6 +88,9 @@ async function fetchWithTimeout(
  * Fetches economic entity detail from ARES.
  * Tries VR endpoint first (includes statutarniOrgan). On 404, falls back to
  * vyhledat endpoint (aggregates RES, RZP, ROS, VR – no statutarniOrgan).
+ *
+ * VR API does not include CZ-NACE codes (only predmetPodnikani text).
+ * When VR succeeds, we also fetch vyhledat to supplement czNace/czNace2008.
  */
 export async function getCompanyDetail(ico: string): Promise<CompanyDetail> {
   if (!isValidIco(ico)) {
@@ -99,7 +102,29 @@ export async function getCompanyDetail(ico: string): Promise<CompanyDetail> {
 
   if (vrRes.ok) {
     const raw = await vrRes.json();
-    return parseAresVrResponse(raw);
+    const detail = parseAresVrResponse(raw);
+
+    // VR does not return czNace; fetch from vyhledat to supplement
+    const vyhledatRes = await fetchWithTimeout(
+      `${ARES_BASE}/ekonomicke-subjekty/vyhledat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ico: [paddedIco], start: 0, pocet: 1 }),
+      }
+    );
+    if (vyhledatRes.ok) {
+      const vyhledatRaw = await vyhledatRes.json();
+      const subjekt = vyhledatRaw.ekonomickeSubjekty?.[0];
+      if (subjekt) {
+        const czNace = subjekt.czNace?.length ? subjekt.czNace : undefined;
+        const czNace2008 = subjekt.czNace2008?.length ? subjekt.czNace2008 : undefined;
+        if (czNace ?? czNace2008) {
+          return { ...detail, czNace: czNace ?? detail.czNace, czNace2008: czNace2008 ?? detail.czNace2008 };
+        }
+      }
+    }
+    return detail;
   }
 
   if (vrRes.status === 404) {

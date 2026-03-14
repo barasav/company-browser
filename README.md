@@ -37,4 +37,6 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 ## Scripts
 
 - `npm run dev` – development
+- `npm run test` – run tests (Vitest, watch mode)
+- `npm run test:run` – run tests once
 - `npm run sync:res` – downloads RES CSV from ČSU and loads into DB (~500 MB, may take several minutes)

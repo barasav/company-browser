@@ -3,18 +3,19 @@
  * Loaded on app startup (instrumentation) or on first use.
  * Falls back to static data on network error.
  *
- * Source: apl.czso.cz/iSMS/do_cis_export
+ * Source: apl2.czso.cz/iSMS/do_cis_export
  * - Legal forms: kodcis=56 (FORMA)
  * - CZ-NACE: kodcis=80004
  * - Districts (OKRES_LAU): kodcis=109
  */
 
+const CSU_BASE = "https://apl2.czso.cz/iSMS/do_cis_export";
 const CSU_FORMA_URL =
-  "https://apl.czso.cz/iSMS/do_cis_export?kodcis=56&typdat=0&cisjaz=203&format=2&separator=%2C";
+  `${CSU_BASE}?kodcis=56&typdat=0&cisjaz=203&format=2&separator=%2C`;
 const CSU_NACE_URL =
-  "https://apl.czso.cz/iSMS/do_cis_export?kodcis=80004&typdat=0&cisjaz=203&format=2&separator=%2C";
+  `${CSU_BASE}?kodcis=80004&typdat=0&cisjaz=203&format=2&separator=%2C`;
 const CSU_OKRESY_URL =
-  "https://apl.czso.cz/iSMS/do_cis_export?kodcis=109&typdat=0&cisjaz=203&format=2&separator=%2C";
+  `${CSU_BASE}?kodcis=109&typdat=0&cisjaz=203&format=2&separator=%2C`;
 
 /** Fallback – legal forms (used on network error or before load) */
 const FALLBACK_PRAVNI_FORMY: Record<string, string> = {
@@ -31,20 +32,78 @@ const FALLBACK_PRAVNI_FORMY: Record<string, string> = {
   "233": "Bytové družstvo",
   "301": "Státní podnik",
   "321": "Rozpočtová organizace",
+  "325": "Organizační složka státu",
   "331": "Příspěvková organizace",
   "706": "Spolek",
   "999": "Ostatní",
 };
 
-/** Fallback – CZ-NACE sections (used on network error or before load) */
+/** Fallback – CZ-NACE oddíly/skupiny (used on network error or before load) */
 const FALLBACK_NACE_ODDILY: Record<string, string> = {
+  "00": "Volná živnost",
   "01": "Rostlinná a živočišná výroba, myslivost a související činnosti",
+  "02": "Lesnictví a těžba dřeva",
+  "03": "Rybolov a akvakultura",
+  "05": "Těžba černého uhlí",
+  "08": "Ostatní těžba",
+  "10": "Výroba potravin",
+  "13": "Výroba textilií",
+  "14": "Výroba oděvů",
+  "16": "Zpracování dřeva",
+  "17": "Výroba papíru",
+  "20": "Výroba chemických látek",
+  "25": "Výroba kovových konstrukcí",
+  "26": "Výroba elektronických součástek",
+  "28": "Výroba strojů a zařízení",
+  "29": "Výroba motorových vozidel",
+  "33": "Opravy a instalace strojů",
+  "35": "Výroba a rozvod elektřiny a plynu",
+  "36": "Shromažďování a čištění vody",
+  "37": "Činnosti související s odpady",
+  "38": "Sanace a ostatní činnosti v oblasti odpadů",
+  "39": "Sanace a ostatní činnosti v oblasti odpadů",
+  "41": "Výstavba budov",
+  "42": "Inženýrské činnosti ve výstavbě",
+  "43": "Specializované stavební činnosti",
+  "45": "Velkoobchod a maloobchod s motorovými vozidly",
+  "46": "Velkoobchod",
   "47": "Maloobchod, kromě motorových vozidel",
+  "49": "Pozemní a potrubní doprava",
+  "52": "Skladování a vedlejší činnosti v dopravě",
+  "53": "Poštovní a kurýrní činnosti",
+  "55": "Ubytování",
   "56": "Stravování a pohostinství",
+  "58": "Vydavatelství",
+  "59": "Výroba filmů, videí a televizních programů",
+  "60": "Rozhlasové a televizní vysílání",
+  "61": "Telekomunikace",
   "62": "Činnosti v oblasti informačních technologií",
+  "63": "Činnosti v oblasti informačních technologií",
+  "64": "Peněžní zprostředkování",
   "68": "Činnosti v oblasti nemovitostí",
   "69": "Právní a účetnické činnosti",
   "70": "Činnosti vedení podniků; poradenství v oblasti řízení",
+  "71": "Činnosti v oblasti architektury a inženýrství",
+  "73": "Reklama a průzkum trhu",
+  "74": "Ostatní odborné, vědecké a technické činnosti",
+  "77": "Pronájem a operativní leasing",
+  "79": "Činnosti cestovních kanceláří",
+  "80": "Bezpečnostní a pátrací činnosti",
+  "81": "Činnosti související s údržbou budov",
+  "82": "Činnosti v oblasti administrativy a vedlejší činnosti",
+  "84": "Veřejná správa a obrana",
+  "85": "Vzdělávání",
+  "86": "Zdravotní péče",
+  "87": "Péče v zařízeních s ubytováním",
+  "88": "Poskytování sociální péče bez ubytování",
+  "90": "Tvůrčí, umělecké a zábavní činnosti",
+  "91": "Činnosti knihoven, archivů, muzeí",
+  "93": "Činnosti v oblasti sportu a zábavy",
+  "94": "Činnosti členských organizací",
+  "95": "Opravy počítačů a osobních věcí",
+  "96": "Poskytování ostatních osobních služeb",
+  "97": "Činnosti domácností jako zaměstnavatelů",
+  "99": "Činnosti extrateritoriálních organizací",
 };
 
 /** Fallback – districts (OKRES_LAU, used on network error or before load) */
@@ -132,14 +191,14 @@ async function loadCiselnikFromCsv(
   if (chodnotaIdx < 0 || textIdx < 0) return fallback;
 
   const transform = transformKod ?? ((k: string) => k);
-  const map: Record<string, string> = {};
+  const map: Record<string, string> = { ...fallback };
   for (const row of rows) {
     const rawKod = row[chodnotaIdx]?.trim();
     const kod = rawKod ? transform(rawKod) : "";
     const text = row[textIdx]?.trim();
     if (kod && text) map[kod] = text;
   }
-  return Object.keys(map).length > 0 ? map : fallback;
+  return map;
 }
 
 async function loadPravniFormy(): Promise<Record<string, string>> {
@@ -148,7 +207,7 @@ async function loadPravniFormy(): Promise<Record<string, string>> {
 
 async function loadNace(): Promise<Record<string, string>> {
   return loadCiselnikFromCsv(CSU_NACE_URL, FALLBACK_NACE_ODDILY, (k) =>
-    k.replace(/\s/g, "")
+    k.replace(/\s/g, "").replace(/\./g, "")
   );
 }
 
@@ -239,17 +298,30 @@ export function getPravniFormaText(kod: string | undefined): string {
 }
 
 function normalizeNaceKod(kod: string): string {
-  return String(kod).replace(/\s/g, "").replace(".", "").trim();
+  return String(kod).replace(/\s/g, "").replace(/\./g, "").trim();
+}
+
+/**
+ * Tries hierarchical lookup: exact code, then 4-char, 3-char, 2-char, 1-char prefix.
+ * E.g. 49410 → try 49410, 4941, 494, 49, 4.
+ */
+function findNaceParentText(normalized: string, map: Record<string, string>): string | undefined {
+  if (map[normalized]) return map[normalized];
+  for (let len = normalized.length - 1; len >= 1; len--) {
+    const prefix = normalized.slice(0, len);
+    if (map[prefix]) return map[prefix];
+  }
+  return undefined;
 }
 
 export function getCzNaceText(kod: string | undefined): string {
   if (!kod) return "—";
   const normalized = normalizeNaceKod(kod);
+  if (!normalized) return "—";
   const map = getNace();
 
-  if (map[normalized]) return `${kod} – ${map[normalized]}`;
-  const oddil = normalized.slice(0, 2);
-  if (map[oddil]) return `${kod} – ${map[oddil]}`;
+  const text = findNaceParentText(normalized, map);
+  if (text) return `${kod} – ${text}`;
 
   return `${kod} (obor činnosti)`;
 }
