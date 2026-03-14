@@ -285,8 +285,8 @@ export function getNace(): Record<string, string> {
   return naceCache ?? FALLBACK_NACE_ODDILY;
 }
 
-/** District code pattern (OKRES_LAU, ČSÚ kodcis 109): CZ + 4 digits */
-const OKRES_LAU_PATTERN = /^CZ\d{4}$/;
+/** District code pattern (OKRES_LAU, ČSÚ kodcis 109): CZ + 4 digits, e.g. CZ0100, CZ0201 */
+export const OKRES_LAU_PATTERN = /^CZ\d{4}$/;
 
 export function getOkresy(): Record<string, string> {
   ensureLoaded();

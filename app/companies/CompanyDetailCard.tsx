@@ -23,12 +23,26 @@ function formatDate(iso: string | undefined): string {
 function DetailRow({
   label,
   value,
+  items,
   mono = false,
 }: {
   label: string;
-  value: React.ReactNode;
+  value?: React.ReactNode;
+  items?: React.ReactNode[];
   mono?: boolean;
 }) {
+  let content: React.ReactNode;
+  if (items && items.length > 0) {
+    content = (
+      <ul className="list-inside list-disc space-y-0.5 text-sm">
+        {items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    );
+  } else {
+    content = value ?? "—";
+  }
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
       <dt className="min-w-[9rem] shrink-0 text-xs font-medium uppercase tracking-wider text-zinc-500">
@@ -39,7 +53,7 @@ function DetailRow({
           mono ? "font-mono text-sm text-zinc-100" : "text-sm text-zinc-100"
         }
       >
-        {value}
+        {content}
       </dd>
     </div>
   );
@@ -108,38 +122,16 @@ export function CompanyDetailCard({ company, showBackLink = true }: CompanyDetai
           label="Právní forma"
           value={getPravniFormaText(company.pravniForma)}
         />
-        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
-          <dt className="min-w-[9rem] shrink-0 text-xs font-medium uppercase tracking-wider text-zinc-500">
-            Obor činnosti (CZ-NACE)
-          </dt>
-          <dd className="text-sm text-zinc-100">
-            {czNaceKody.length > 0 ? (
-              <ul className="list-inside list-disc space-y-0.5 text-sm">
-                {czNaceKody.map((kod, i) => (
-                  <li key={i}>{getCzNaceText(kod)}</li>
-                ))}
-              </ul>
-            ) : (
-              "—"
-            )}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
-          <dt className="min-w-[9rem] shrink-0 text-xs font-medium uppercase tracking-wider text-zinc-500">
-            Statutární orgán
-          </dt>
-          <dd className="text-sm text-zinc-100">
-            {(company.statutarniOrgan ?? []).length > 0 ? (
-              <ul className="list-inside list-disc space-y-0.5 text-sm">
-                {(company.statutarniOrgan ?? []).map((clen, i) => (
-                  <li key={i}>{formatClenStatutarnihoOrganu(clen)}</li>
-                ))}
-              </ul>
-            ) : (
-              "—"
-            )}
-          </dd>
-        </div>
+        <DetailRow
+          label="Obor činnosti (CZ-NACE)"
+          items={czNaceKody.map((kod) => getCzNaceText(kod))}
+        />
+        <DetailRow
+          label="Statutární orgán"
+          items={(company.statutarniOrgan ?? []).map((clen) =>
+            formatClenStatutarnihoOrganu(clen)
+          )}
+        />
       </dl>
     </article>
   );

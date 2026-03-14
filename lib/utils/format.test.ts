@@ -38,9 +38,33 @@ describe("parseObchodniJmeno", () => {
     expect(result.suffix).toBe("bytové družstvo, v likvidaci");
   });
 
-  it("returns whole string as name when no quotes and no comma", () => {
+  it("extracts name and suffix when known legal form at end (no comma)", () => {
     const result = parseObchodniJmeno("ACME s.r.o.");
-    expect(result.name).toBe("ACME s.r.o.");
+    expect(result.name).toBe("ACME");
+    expect(result.suffix).toBe("s.r.o.");
+  });
+
+  it("extracts name and suffix for a.s. at end", () => {
+    const result = parseObchodniJmeno("AUSTRA a.s.");
+    expect(result.name).toBe("AUSTRA");
+    expect(result.suffix).toBe("a.s.");
+  });
+
+  it("extracts name and suffix for vinařský spolek at end", () => {
+    const result = parseObchodniJmeno("AUTENTISTA MORAVIA MAGNA vinařský spolek");
+    expect(result.name).toBe("AUTENTISTA MORAVIA MAGNA");
+    expect(result.suffix).toBe("vinařský spolek");
+  });
+
+  it("extracts name and suffix for multi-word company with s.r.o.", () => {
+    const result = parseObchodniJmeno("ARVUT Company s.r.o.");
+    expect(result.name).toBe("ARVUT Company");
+    expect(result.suffix).toBe("s.r.o.");
+  });
+
+  it("returns whole string as name when no known suffix and no comma", () => {
+    const result = parseObchodniJmeno("ACME Corp");
+    expect(result.name).toBe("ACME Corp");
     expect(result.suffix).toBeUndefined();
   });
 

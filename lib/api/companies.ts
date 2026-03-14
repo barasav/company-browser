@@ -63,6 +63,18 @@ export async function listCompanies(params: {
 const ARES_BASE = "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest";
 const ARES_TIMEOUT_MS = 15_000;
 
+/** Fetches vyhledat API by ICO (padded 8-digit string). */
+async function fetchVyhledatByIco(ico: string): Promise<Response> {
+  return fetchWithTimeout(
+    `${ARES_BASE}/ekonomicke-subjekty/vyhledat`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ico: [ico], start: 0, pocet: 1 }),
+    }
+  );
+}
+
 /** fetch with AbortController timeout to avoid hanging on ARES outages */
 async function fetchWithTimeout(
   url: string,
@@ -84,6 +96,43 @@ async function fetchWithTimeout(
   }
 }
 
+/** Fetches company from vyhledat API. Throws on error or empty result. */
+async function fetchCompanyFromVyhledat(
+  paddedIco: string,
+  ico: string
+): Promise<CompanyDetail> {
+  const res = await fetchVyhledatByIco(paddedIco);
+  if (!res.ok) {
+    throw new Error(`ARES vyhledat failed: ${res.status} ${res.statusText}`);
+  }
+  const raw = await res.json();
+  const subjekty = raw.ekonomickeSubjekty ?? [];
+  if (subjekty.length === 0) {
+    throw new CompanyNotFoundError(ico);
+  }
+  return parseAresVyhledatResponse(raw);
+}
+
+/** VR does not return czNace; supplements detail from vyhledat when available. */
+async function supplementDetailWithCzNaceFromVyhledat(
+  detail: CompanyDetail,
+  paddedIco: string
+): Promise<CompanyDetail> {
+  const res = await fetchVyhledatByIco(paddedIco);
+  if (!res.ok) return detail;
+  const raw = await res.json();
+  const subjekt = raw.ekonomickeSubjekty?.[0];
+  if (!subjekt) return detail;
+  const czNace = subjekt.czNace?.length ? subjekt.czNace : undefined;
+  const czNace2008 = subjekt.czNace2008?.length ? subjekt.czNace2008 : undefined;
+  if (!czNace && !czNace2008) return detail;
+  return {
+    ...detail,
+    czNace: czNace ?? detail.czNace,
+    czNace2008: czNace2008 ?? detail.czNace2008,
+  };
+}
+
 /**
  * Fetches economic entity detail from ARES.
  * Tries VR endpoint first (includes statutarniOrgan). On 404, falls back to
@@ -97,59 +146,18 @@ export async function getCompanyDetail(ico: string): Promise<CompanyDetail> {
     throw new Error(`Invalid ICO: ${ico}`);
   }
   const paddedIco = String(ico).padStart(8, "0");
-
-  const vrRes = await fetchWithTimeout(`${ARES_BASE}/ekonomicke-subjekty-vr/${paddedIco}`);
+  const vrRes = await fetchWithTimeout(
+    `${ARES_BASE}/ekonomicke-subjekty-vr/${paddedIco}`
+  );
 
   if (vrRes.ok) {
     const raw = await vrRes.json();
     const detail = parseAresVrResponse(raw);
-
-    // VR does not return czNace; fetch from vyhledat to supplement
-    const vyhledatRes = await fetchWithTimeout(
-      `${ARES_BASE}/ekonomicke-subjekty/vyhledat`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ico: [paddedIco], start: 0, pocet: 1 }),
-      }
-    );
-    if (vyhledatRes.ok) {
-      const vyhledatRaw = await vyhledatRes.json();
-      const subjekt = vyhledatRaw.ekonomickeSubjekty?.[0];
-      if (subjekt) {
-        const czNace = subjekt.czNace?.length ? subjekt.czNace : undefined;
-        const czNace2008 = subjekt.czNace2008?.length ? subjekt.czNace2008 : undefined;
-        if (czNace ?? czNace2008) {
-          return { ...detail, czNace: czNace ?? detail.czNace, czNace2008: czNace2008 ?? detail.czNace2008 };
-        }
-      }
-    }
-    return detail;
+    return supplementDetailWithCzNaceFromVyhledat(detail, paddedIco);
   }
 
   if (vrRes.status === 404) {
-    const vyhledatRes = await fetchWithTimeout(
-      `${ARES_BASE}/ekonomicke-subjekty/vyhledat`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ico: [paddedIco], start: 0, pocet: 1 }),
-      }
-    );
-
-    if (!vyhledatRes.ok) {
-      throw new Error(
-        `ARES vyhledat failed: ${vyhledatRes.status} ${vyhledatRes.statusText}`
-      );
-    }
-
-    const vyhledatRaw = await vyhledatRes.json();
-    const subjekty = vyhledatRaw.ekonomickeSubjekty ?? [];
-    if (subjekty.length === 0) {
-      throw new CompanyNotFoundError(ico);
-    }
-
-    return parseAresVyhledatResponse(vyhledatRaw);
+    return fetchCompanyFromVyhledat(paddedIco, ico);
   }
 
   throw new Error(`ARES detail failed: ${vrRes.status} ${vrRes.statusText}`);
