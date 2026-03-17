@@ -86,6 +86,8 @@ When exceeded, the API returns HTTP 429 with `Retry-After` header.
 
 - **No scheduled jobs in production:** Cloud Run is serverless and does not run background processes. Periodic jobs (`npm run sync:res`, `npm run sync:ciselniky`) do not run automatically in production; they must be triggered manually (e.g. locally with production `DATABASE_URL` or via Cloud Shell) or via an external scheduler.
 
+- **Back navigation from company detail:** With more time, the app would return from the company detail page back to the filter results or the correct page where the user left off, instead of a generic list view.
+
 ---
 
 ## What Would Have Been Done Differently

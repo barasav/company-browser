@@ -4,14 +4,10 @@
  */
 
 import { getPool } from "@/lib/db/postgres";
-import {
-  type CompanyListItem,
-  getCursorAndHasMore,
-} from "@/lib/utils/company-list";
+import type { CompanyListItem } from "@/lib/utils/company-list";
 import type { CompanyListParams } from "@/lib/utils/normalize-list-params";
 
 export type { CompanyListItem };
-export { getCursorAndHasMore };
 export type { CompanyListParams };
 
 export async function listCompaniesFromDb(

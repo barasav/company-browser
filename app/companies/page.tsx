@@ -1,9 +1,6 @@
 import { getOkresy } from "@/lib/data/ciselniky";
-import {
-  listCompaniesFromDb,
-  getCursorAndHasMore,
-  type CompanyListItem,
-} from "@/lib/db/companies";
+import { listCompaniesFromDb, type CompanyListItem } from "@/lib/db/companies";
+import { getCursorAndHasMore } from "@/lib/utils/company-list";
 import {
   filtersFromSearchParams,
   toFilterDisplayValues,
