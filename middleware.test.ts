@@ -125,6 +125,24 @@ describe("proxy 429 behavior", () => {
     vi.useRealTimers();
   });
 
+  it("returns 429 as HTML for page requests (not raw JSON)", async () => {
+    const url = "http://localhost/companies";
+    const req = (h?: Record<string, string>) => request(url, h ?? {});
+
+    proxy(req({ "x-forwarded-for": "10.0.0.4" }));
+    proxy(req({ "x-forwarded-for": "10.0.0.4" }));
+    proxy(req({ "x-forwarded-for": "10.0.0.4" }));
+    const res = proxy(req({ "x-forwarded-for": "10.0.0.4" }));
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    const html = await res.text();
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("Příliš mnoho požadavků");
+    expect(html).toContain("Zkuste to prosím znovu později");
+    expect(html).not.toContain('"error":"Too many requests');
+  });
+
   it("returns 200 when under limit", () => {
     const res = proxy(
       request("http://localhost/api/companies", { "x-forwarded-for": "10.0.0.2" })

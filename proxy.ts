@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { rateLimitErrorPageHtml } from "@/lib/utils/error-pages";
 
 /**
  * Simple in-memory rate limiter.
@@ -77,18 +78,32 @@ export function proxy(request: NextRequest) {
       resetAt != null
         ? Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))
         : 60;
-    return new NextResponse(
-      JSON.stringify({
-        error: "Too many requests. Please try again later.",
-      }),
-      {
-        status: 429,
-        headers: {
-          "Content-Type": "application/json",
-          "Retry-After": String(retryAfterSec),
-        },
-      }
-    );
+    const pathname = request.nextUrl.pathname;
+    const isApiRequest = pathname.startsWith("/api/");
+
+    if (isApiRequest) {
+      return new NextResponse(
+        JSON.stringify({
+          error: "Too many requests. Please try again later.",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(retryAfterSec),
+          },
+        }
+      );
+    }
+
+    // Page request: return HTML so user sees formatted message, not raw JSON
+    return new NextResponse(rateLimitErrorPageHtml(), {
+      status: 429,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Retry-After": String(retryAfterSec),
+      },
+    });
   }
 
   const response = NextResponse.next();
