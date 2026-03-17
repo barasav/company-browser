@@ -61,6 +61,7 @@ export function CompaniesPageClient({ initialData }: CompaniesPageClientProps) {
                       ? `/companies/${company.ico}${buildFilterParams(activeFiltersForLink, { format: "search" })}`
                       : "#"
                   }
+                  prefetch={false}
                   className="block rounded border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-zinc-100 transition-colors hover:border-zinc-700 hover:bg-zinc-800/50"
                 >
                   <ObchodniJmenoDisplay raw={company.obchodniJmeno} />
