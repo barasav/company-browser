@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest",
     "test:run": "vitest run",
-    "sync:res": "node scripts/sync-res-data.mjs"
+    "sync:res": "node scripts/sync-res-data.mjs",
+    "sync:ciselniky": "node scripts/sync-ciselniky.mjs"
   },
   "dependencies": {
     "csv-parse": "^6.1.0",

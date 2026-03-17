@@ -1,9 +1,8 @@
-import Link from "next/link";
 import {
   formatSidlo,
   formatClenStatutarnihoOrganu,
-  parseObchodniJmeno,
 } from "@/lib/utils/format";
+import { ObchodniJmenoDisplay } from "./ObchodniJmenoDisplay";
 import {
   getPravniFormaText,
   getCzNaceText,
@@ -59,30 +58,15 @@ function DetailRow({
   );
 }
 
-export function ObchodniJmenoDisplay({ raw }: { raw: string | undefined }) {
-  const { name, suffix } = parseObchodniJmeno(raw ?? "—");
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-1">
-      <span className="border-l-2 border-zinc-500 pl-2 font-semibold text-zinc-100">
-        {name}
-      </span>
-      {suffix && (
-        <span className="text-sm italic text-zinc-500">{suffix}</span>
-      )}
-    </span>
-  );
-}
-
 interface CompanyDetailCardProps {
   company: CompanyDetail;
-  showBackLink?: boolean;
 }
 
-export async function CompanyDetailCard({ company, showBackLink = true }: CompanyDetailCardProps) {
+export function CompanyDetailCard({ company }: CompanyDetailCardProps) {
   const adresaText = formatSidlo(company.sidlo) || "—";
   const czNaceKody = company.czNace ?? company.czNace2008 ?? [];
-  const pravniFormaText = await getPravniFormaText(company.pravniForma);
-  const czNaceTexts = await Promise.all(czNaceKody.map((kod) => getCzNaceText(kod)));
+  const pravniFormaText = getPravniFormaText(company.pravniForma);
+  const czNaceTexts = czNaceKody.map((kod) => getCzNaceText(kod));
 
   return (
     <article className="rounded border border-zinc-800 bg-zinc-900/50">
@@ -95,14 +79,6 @@ export async function CompanyDetailCard({ company, showBackLink = true }: Compan
           <span className="border-l-2 border-zinc-600 pl-2 font-mono text-sm text-zinc-400">
             IČO {company.ico ?? "—"}
           </span>
-          {showBackLink && company.ico && (
-            <Link
-              href={`/companies/${company.ico}`}
-              className="text-sm text-zinc-500 transition-colors hover:text-zinc-300"
-            >
-              Otevřít detail →
-            </Link>
-          )}
         </p>
       </header>
 

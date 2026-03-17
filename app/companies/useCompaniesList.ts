@@ -1,121 +1,95 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { listCompanies } from "@/lib/api/companies";
-import { buildFilterSearchParams } from "@/lib/utils/filter-params";
+import { buildFilterParams } from "@/lib/utils/filter-params";
+import { GENERIC_USER_ERROR_MESSAGE } from "@/lib/utils/public-error";
+import {
+  type CompanyListItem,
+  type Cursor,
+  getCursorAndHasMore,
+} from "@/lib/utils/company-list";
 
 const PAGE_SIZE = 10;
 
-export type CompanyListItem = { ico?: string; obchodniJmeno?: string };
-
-export type Cursor = { obchodniJmeno: string; ico: string };
+export type { CompanyListItem, Cursor };
 
 export type FilterValues = { okreslau: string; obec: string; psc: string };
 
-export function useCompaniesList() {
-  const searchParams = useSearchParams();
+export type UseCompaniesListInitialData = {
+  companies: CompanyListItem[];
+  cursor: Cursor | null;
+  hasMore: boolean;
+  filters: FilterValues;
+  okresy: Record<string, string>;
+  error?: string | null;
+};
+
+/** URL-driven list: filters from searchParams (server render), client only handles loadMore. */
+export function useCompaniesList(initialData: UseCompaniesListInitialData) {
   const router = useRouter();
 
-  const [companies, setCompanies] = useState<CompanyListItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [companies, setCompanies] = useState<CompanyListItem[]>(
+    initialData.companies
+  );
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [cursor, setCursor] = useState<Cursor | null>(null);
+  const [error, setError] = useState<string | null>(
+    initialData.error ?? null
+  );
+  const [hasMore, setHasMore] = useState(initialData.hasMore);
 
-  const [okresy, setOkresy] = useState<Record<string, string>>({});
-  const [okreslau, setOkreslau] = useState("");
-  const [obec, setObec] = useState("");
-  const [psc, setPsc] = useState("");
+  const [okreslau, setOkreslau] = useState(initialData.filters.okreslau);
+  const [obec, setObec] = useState(initialData.filters.obec);
+  const [psc, setPsc] = useState(initialData.filters.psc);
 
-  const filtersRef = useRef<FilterValues>({ okreslau: "", obec: "", psc: "" });
-  filtersRef.current = {
+  const cursorRef = useRef<Cursor | null>(initialData.cursor);
+
+  const trimmedFilters: FilterValues = {
     okreslau: okreslau.trim() || "",
     obec: obec.trim() || "",
     psc: psc.trim() || "",
   };
   const hasActiveFilters =
-    filtersRef.current.okreslau !== "" ||
-    filtersRef.current.obec !== "" ||
-    filtersRef.current.psc !== "";
+    trimmedFilters.okreslau !== "" ||
+    trimmedFilters.obec !== "" ||
+    trimmedFilters.psc !== "";
 
-  const loadCompanies = useCallback(
-    async (
-      cursorParam: Cursor | null,
-      append: boolean,
-      filterOverride?: FilterValues
-    ) => {
-      const f = filterOverride ?? filtersRef.current;
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-      try {
-        const result = await listCompanies({
-          limit: PAGE_SIZE,
-          ...(cursorParam && {
-            last_obchodniJmeno: cursorParam.obchodniJmeno,
-            last_ico: cursorParam.ico,
-          }),
-          okreslau: f.okreslau || undefined,
-          obec: f.obec || undefined,
-          psc: f.psc || undefined,
-        });
-        const subjekty = result.subjekty ?? [];
-        if (append) {
-          setCompanies((prev) => [...prev, ...subjekty]);
-        } else {
-          setCompanies(subjekty);
-        }
-        setHasMore(subjekty.length === PAGE_SIZE);
-        const last = subjekty[subjekty.length - 1];
-        setCursor(
-          last?.obchodniJmeno != null && last?.ico != null
-            ? { obchodniJmeno: last.obchodniJmeno, ico: last.ico }
-            : null
-        );
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Neznámá chyba");
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    fetch("/api/ciselniky")
-      .then((r) => r.json())
-      .then((data) => setOkresy(data.okresy ?? {}))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const okreslauFromUrl = searchParams.get("okreslau") ?? "";
-    const obecFromUrl = searchParams.get("obec") ?? "";
-    const pscFromUrl = searchParams.get("psc") ?? "";
-    setOkreslau(okreslauFromUrl);
-    setObec(obecFromUrl);
-    setPsc(pscFromUrl);
-    loadCompanies(null, false, {
-      okreslau: okreslauFromUrl,
-      obec: obecFromUrl,
-      psc: pscFromUrl,
-    });
-  }, [searchParams, loadCompanies]);
-
-  const loadMore = useCallback(() => {
-    loadCompanies(cursor, true);
-  }, [cursor, loadCompanies]);
+  const loadMore = useCallback(async () => {
+    const c = cursorRef.current;
+    if (!c) return;
+    setLoadingMore(true);
+    setError(null);
+    const f = initialData.filters;
+    try {
+      const result = await listCompanies({
+        limit: PAGE_SIZE,
+        last_obchodniJmeno: c.obchodniJmeno,
+        last_ico: c.ico,
+        okreslau: f.okreslau?.trim() || undefined,
+        obec: f.obec?.trim() || undefined,
+        psc: f.psc?.trim() || undefined,
+      });
+      const subjekty = result.subjekty ?? [];
+      const { cursor: nextCursor, hasMore: nextHasMore } = getCursorAndHasMore(
+        subjekty,
+        PAGE_SIZE
+      );
+      setCompanies((prev) => [...prev, ...subjekty]);
+      setHasMore(nextHasMore);
+      cursorRef.current = nextCursor;
+    } catch (e) {
+      setError(GENERIC_USER_ERROR_MESSAGE);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [initialData.filters.okreslau, initialData.filters.obec, initialData.filters.psc]);
 
   const applyFilters = useCallback(() => {
-    const q = buildFilterSearchParams(filtersRef.current);
-    router.replace(`/companies${q}`, { scroll: false });
-  }, [router]);
+    router.replace(`/companies${buildFilterParams(trimmedFilters, { format: "search" })}`, {
+      scroll: false,
+    });
+  }, [router, okreslau, obec, psc]);
 
   const clearFilters = useCallback(() => {
     setOkreslau("");
@@ -124,18 +98,36 @@ export function useCompaniesList() {
     router.replace("/companies", { scroll: false });
   }, [router]);
 
+  // Sync when initialData changes (e.g. after router.replace with new filters)
+  useEffect(() => {
+    setCompanies(initialData.companies);
+    setHasMore(initialData.hasMore);
+    cursorRef.current = initialData.cursor;
+    setOkreslau(initialData.filters.okreslau);
+    setObec(initialData.filters.obec);
+    setPsc(initialData.filters.psc);
+    setError(initialData.error ?? null);
+  }, [
+    initialData.companies,
+    initialData.cursor,
+    initialData.hasMore,
+    initialData.filters.okreslau,
+    initialData.filters.obec,
+    initialData.filters.psc,
+    initialData.error,
+  ]);
+
   return {
     companies,
-    loading,
     loadingMore,
     error,
     hasMore,
     loadMore,
-    okresy,
+    okresy: initialData.okresy,
     filters: { okreslau, obec, psc, setOkreslau, setObec, setPsc },
     hasActiveFilters,
     applyFilters,
     clearFilters,
-    activeFiltersForLink: filtersRef.current,
+    activeFiltersForLink: trimmedFilters,
   };
 }

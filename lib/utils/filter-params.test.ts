@@ -1,53 +1,62 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildFilterQueryString,
-  buildFilterSearchParams,
-  buildCompaniesListHref,
+  buildFilterParams,
   filtersFromSearchParams,
+  toFilterDisplayValues,
 } from "./filter-params";
 
 describe("filter-params", () => {
-  describe("buildFilterQueryString", () => {
-    it("returns empty string when no filters", () => {
-      expect(buildFilterQueryString({})).toBe("");
+  describe("buildFilterParams", () => {
+    describe("format: query (default)", () => {
+      it("returns empty string when no filters", () => {
+        expect(buildFilterParams({})).toBe("");
+      });
+
+      it("builds single param", () => {
+        expect(buildFilterParams({ okreslau: "Praha" })).toBe("okreslau=Praha");
+      });
+
+      it("builds multiple params", () => {
+        expect(
+          buildFilterParams({ okreslau: "Praha", obec: "Brno", psc: "110" })
+        ).toBe("okreslau=Praha&obec=Brno&psc=110");
+      });
+
+      it("ignores undefined values", () => {
+        expect(
+          buildFilterParams({ okreslau: "Praha", obec: undefined, psc: undefined })
+        ).toBe("okreslau=Praha");
+      });
     });
 
-    it("builds single param", () => {
-      expect(buildFilterQueryString({ okreslau: "Praha" })).toBe("okreslau=Praha");
+    describe("format: search", () => {
+      it("returns empty string when no filters", () => {
+        expect(buildFilterParams({}, { format: "search" })).toBe("");
+      });
+
+      it("returns ? prefix with params", () => {
+        expect(buildFilterParams({ okreslau: "Praha" }, { format: "search" })).toBe(
+          "?okreslau=Praha"
+        );
+      });
     });
 
-    it("builds multiple params", () => {
-      expect(
-        buildFilterQueryString({ okreslau: "Praha", obec: "Brno", psc: "110" })
-      ).toBe("okreslau=Praha&obec=Brno&psc=110");
-    });
+    describe("format: href", () => {
+      it("returns /companies when no filters", () => {
+        expect(buildFilterParams({}, { format: "href" })).toBe("/companies");
+      });
 
-    it("ignores undefined values", () => {
-      expect(
-        buildFilterQueryString({ okreslau: "Praha", obec: undefined, psc: undefined })
-      ).toBe("okreslau=Praha");
-    });
-  });
+      it("returns /companies?params when filters present", () => {
+        expect(buildFilterParams({ okreslau: "Praha" }, { format: "href" })).toBe(
+          "/companies?okreslau=Praha"
+        );
+      });
 
-  describe("buildFilterSearchParams", () => {
-    it("returns empty string when no filters", () => {
-      expect(buildFilterSearchParams({})).toBe("");
-    });
-
-    it("returns ? prefix with params", () => {
-      expect(buildFilterSearchParams({ okreslau: "Praha" })).toBe("?okreslau=Praha");
-    });
-  });
-
-  describe("buildCompaniesListHref", () => {
-    it("returns /companies when no filters", () => {
-      expect(buildCompaniesListHref({})).toBe("/companies");
-    });
-
-    it("returns /companies?params when filters present", () => {
-      expect(buildCompaniesListHref({ okreslau: "Praha" })).toBe(
-        "/companies?okreslau=Praha"
-      );
+      it("uses custom basePath when provided", () => {
+        expect(
+          buildFilterParams({ okreslau: "Praha" }, { format: "href", basePath: "/custom" })
+        ).toBe("/custom?okreslau=Praha");
+      });
     });
   });
 
@@ -79,6 +88,22 @@ describe("filter-params", () => {
         okreslau: undefined,
         obec: undefined,
         psc: undefined,
+      });
+    });
+  });
+
+  describe("toFilterDisplayValues", () => {
+    it("converts optional params to required strings", () => {
+      expect(toFilterDisplayValues({ okreslau: "Praha", obec: "Brno" })).toEqual(
+        { okreslau: "Praha", obec: "Brno", psc: "" }
+      );
+    });
+
+    it("uses empty string for undefined", () => {
+      expect(toFilterDisplayValues({})).toEqual({
+        okreslau: "",
+        obec: "",
+        psc: "",
       });
     });
   });

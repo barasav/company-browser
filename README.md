@@ -2,6 +2,8 @@
 
 Company browser – list from RES (Czech Statistical Office), details from ARES.
 
+**Live demo:** [https://company-browser-678987371731.us-central1.run.app/](https://company-browser-678987371731.us-central1.run.app/)
+
 ## Setup
 
 1. **Postgres** – use local Postgres (e.g. `brew install postgresql` on macOS). Create a database:
@@ -25,13 +27,16 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
    npm run sync:res
    ```
 
-## Background job (twice monthly)
+## Background jobs (periodic sync)
 
-ČSU data is updated on the 15th and at the end of each month. For regular sync, run:
+ČSÚ data is updated periodically. For regular sync, run:
 
 ```bash
 # Crontab (2:00 on the 1st and 15th of each month)
 0 2 1,15 * * cd /path/to/company-browser && npm run sync:res
+
+# Optional: refresh codebooks weekly (Sunday at 3:00)
+0 3 * * 0 cd /path/to/company-browser && npm run sync:ciselniky
 ```
 
 ## Rate limiting
@@ -51,6 +56,7 @@ When exceeded, the API returns HTTP 429 with `Retry-After` header.
 - `npm run test` – run tests (Vitest, watch mode)
 - `npm run test:run` – run tests once
 - `npm run sync:res` – downloads RES CSV from ČSU and loads into DB (~500 MB, may take several minutes)
+- `npm run sync:ciselniky` – refreshes legal forms, CZ-NACE, and districts snapshot from ČSÚ
 
 ---
 
@@ -74,6 +80,12 @@ When exceeded, the API returns HTTP 429 with `Retry-After` header.
 
 - **ARES dependency:** Company detail depends on ARES availability. No caching of detail responses.
 
+- **GCP configuration:** First-time setup of Google Cloud Platform (Cloud Run, IAM, secrets, build configuration) required learning the GCP ecosystem.
+
+- **Production data:** The production database does not contain complete RES data due to space savings.
+
+- **No scheduled jobs in production:** Cloud Run is serverless and does not run background processes. Periodic jobs (`npm run sync:res`, `npm run sync:ciselniky`) do not run automatically in production; they must be triggered manually (e.g. locally with production `DATABASE_URL` or via Cloud Shell) or via an external scheduler.
+
 ---
 
 ## What Would Have Been Done Differently
@@ -86,8 +98,10 @@ When exceeded, the API returns HTTP 429 with `Retry-After` header.
 
 - **Full-text search:** Add search by company name (e.g. `pg_trgm` or full-text index on `obchodni_jmeno`).
 
+- **Scheduled RES sync in production:** Use Cloud Scheduler + Cloud Run Job (or a protected HTTP endpoint that triggers the sync) to run `npm run sync:res` on the 1st and 15th of each month. Alternatively, a GitHub Actions workflow with `schedule` could run the sync from CI.
+
 ---
 
 ## Time Spent
 
-~8 hours
+~10 hours

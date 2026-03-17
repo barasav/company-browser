@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCompanyDetail, CompanyNotFoundError } from "@/lib/api/companies";
-import { initCiselniky } from "@/lib/data/ciselniky";
 import {
-  buildCompaniesListHref,
+  buildFilterParams,
   filtersFromSearchParams,
 } from "@/lib/utils/filter-params";
 import { CompanyDetailCard } from "../CompanyDetailCard";
@@ -14,7 +13,6 @@ interface PageProps {
 }
 
 export default async function CompanyDetailPage({ params, searchParams }: PageProps) {
-  await initCiselniky();
   const { ico } = await params;
   const resolvedSearchParams = await searchParams;
   let company;
@@ -22,8 +20,9 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
     company = await getCompanyDetail(ico);
   } catch (err) {
     if (err instanceof CompanyNotFoundError) {
-      const backHref = buildCompaniesListHref(
-        filtersFromSearchParams(resolvedSearchParams)
+      const backHref = buildFilterParams(
+        filtersFromSearchParams(resolvedSearchParams),
+        { format: "href" }
       );
       return (
         <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
@@ -51,8 +50,9 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
     notFound();
   }
 
-  const backHref = buildCompaniesListHref(
-    filtersFromSearchParams(resolvedSearchParams)
+  const backHref = buildFilterParams(
+    filtersFromSearchParams(resolvedSearchParams),
+    { format: "href" }
   );
 
   return (
@@ -65,7 +65,7 @@ export default async function CompanyDetailPage({ params, searchParams }: PagePr
         Zpět na seznam
       </Link>
 
-      <CompanyDetailCard company={company} showBackLink={false} />
+      <CompanyDetailCard company={company} />
     </main>
   );
 }

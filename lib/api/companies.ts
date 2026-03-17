@@ -6,10 +6,11 @@
  * when VR returns 404 (company not in commercial register).
  */
 
-import { getApiBaseUrl } from "@/lib/api/base-url";
 import { parseAresVrResponse } from "@/lib/api/parse-ares-vr";
 import { parseAresVyhledatResponse } from "@/lib/api/parse-ares-vyhledat";
 import type { CompanyDetail } from "@/lib/types/company";
+import { DEFAULT_LIMIT } from "@/lib/utils/normalize-list-params";
+import { GENERIC_USER_ERROR_MESSAGE } from "@/lib/utils/public-error";
 
 export type { CompanyDetail };
 
@@ -41,7 +42,7 @@ export async function listCompanies(params: {
   obec?: string;
   psc?: string;
 }): Promise<{ subjekty: Array<{ ico?: string; obchodniJmeno?: string }> }> {
-  const limit = params.limit ?? 10;
+  const limit = params.limit ?? DEFAULT_LIMIT;
   const searchParams = new URLSearchParams({ limit: String(limit) });
   if (params.last_obchodniJmeno != null && params.last_ico != null) {
     searchParams.set("last_obchodniJmeno", params.last_obchodniJmeno);
@@ -50,14 +51,10 @@ export async function listCompanies(params: {
   if (params.okreslau) searchParams.set("okreslau", params.okreslau);
   if (params.obec) searchParams.set("obec", params.obec);
   if (params.psc) searchParams.set("psc", params.psc);
-  const baseUrl = getApiBaseUrl();
-  const url = `${baseUrl}/api/companies?${searchParams.toString()}`;
+  const url = `/api/companies?${searchParams.toString()}`;
   const res = await fetch(url);
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(
-      (err as { error?: string }).error ?? `List failed: ${res.status} ${res.statusText}`
-    );
+    throw new Error(GENERIC_USER_ERROR_MESSAGE);
   }
   return res.json();
 }
