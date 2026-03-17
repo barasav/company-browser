@@ -29,7 +29,7 @@ Company browser – list from RES (Czech Statistical Office), details from ARES.
 
 ## Background jobs (periodic sync)
 
-ČSÚ data is updated periodically. For regular sync, run:
+ČSU data is updated on the 15th and at the end of each month. For regular sync, run:
 
 ```bash
 # Crontab (2:00 on the 1st and 15th of each month)
